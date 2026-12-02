@@ -719,6 +719,7 @@ const Talk = (() => {
   }
   function finish() { if (!busy) return; busy = false; clearTimeout(guard); v.pause(); box.classList.remove('on'); shade.classList.remove('on'); document.body.classList.remove('talking'); duck(false); const d = done; done = null; d && d(); }
   v.onended = () => setTimeout(finish, 250);
+  v.onplaying = () => { if (!busy) return; clearTimeout(guard); guard = setTimeout(finish, ((v.duration || 6) - v.currentTime + 1.5) * 1000); };
   // mode 'big' = centre stage (wins, fails); 'mini' = corner pop-up during play (big combos, golden shots)
   function play(key, mode = 'big') {
     return new Promise(res => {
@@ -732,11 +733,12 @@ const Talk = (() => {
       requestAnimationFrame(() => box.classList.add('on'));
       duck(true);
       const p = v.play(); if (p && p.catch) p.catch(() => { v.muted = true; v.play().catch(() => {}); });
-      guard = setTimeout(finish, 7500);
+      guard = setTimeout(finish, 15000);
     });
   }
   return { play, preload, finish, get busy() { return busy; } };
 })();
+setTimeout(() => Talk.preload(), 2500);
 function checkHogDone() {
   if (!H.running) return;
   if (H.objs.some(o => !o.found)) return;
