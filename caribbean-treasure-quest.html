@@ -232,6 +232,23 @@ button:focus-visible, input:focus-visible { outline: 3px solid var(--gold); outl
 @media (orientation: portrait) { #guide { width: 34vw; height: 30vh; } #bubble { max-width: 58vw; font-size: 14px; } }
 #bubble::after { content: ""; position: absolute; left: 22px; bottom: -16px; border: 9px solid transparent; border-top: 12px solid #3a2210; }
 #bubble b { font: 400 19px var(--display); color: var(--red); display: block; line-height: 1; margin-bottom: 2px; }
+
+/* talking pirate clips (made in Grok Imagine) */
+#talkie { position: fixed; z-index: 70; pointer-events: none; opacity: 0; transition: opacity .25s, transform .35s cubic-bezier(.2,1.5,.4,1); }
+#talkie.on { opacity: 1; }
+#talkie video { width: 100%; height: 100%; object-fit: cover; display: block; border-radius: inherit; background: #2a1a0c; }
+#talkie .tframe { position: absolute; inset: 0; border-radius: inherit; border: 5px solid #f3c64b; box-shadow: 0 0 0 3px #3a2210, 0 14px 40px rgba(0,0,0,.6), 0 0 40px rgba(255,210,80,.45); }
+#talkie .cap { position: absolute; left: 50%; bottom: -14px; transform: translate(-50%, 100%); width: max-content; max-width: 92vw; background: #fffdf3; color: var(--ink); border: 3px solid #3a2210; border-radius: 16px; padding: 8px 14px; font: 900 clamp(15px, 2.4vw, 21px)/1.25 var(--body); text-align: center; box-shadow: 0 8px 20px rgba(0,0,0,.45); }
+#talkie .cap b { font: 400 1.15em var(--display); color: var(--red); margin-right: 6px; }
+#talkie.big { left: 50%; top: 44%; width: min(62vw, 52vh, 440px); aspect-ratio: 1; border-radius: 28px; transform: translate(-50%, -50%) scale(.6); }
+#talkie.big.on { transform: translate(-50%, -50%) scale(1); }
+#talkie.mini { right: max(10px, env(safe-area-inset-right)); bottom: max(12px, env(safe-area-inset-bottom)); width: min(30vw, 24vh, 190px); aspect-ratio: 1; border-radius: 50%; transform: translateY(40px) scale(.5); }
+#talkie.mini.on { transform: none; }
+#talkie.mini .tframe { border-width: 4px; }
+#talkie.mini .cap { left: auto; right: 0; bottom: auto; top: -10px; transform: translateY(-100%); font-size: clamp(13px, 1.9vw, 17px); }
+#talkShade { position: fixed; inset: 0; z-index: 69; background: radial-gradient(circle at 50% 44%, rgba(255,215,110,.25), rgba(0,0,0,.55) 60%); opacity: 0; transition: opacity .3s; pointer-events: none; }
+#talkShade.on { opacity: 1; }
+body.talking #guide, body.talking #bubble { opacity: 0 !important; }
 @keyframes bub { from { transform: scale(.2); opacity: 0; } to { transform: scale(1); opacity: 1; } }
 #guide.pop { z-index: 46; animation: guideIn .4s cubic-bezier(.2,1.4,.4,1); }
 @keyframes guideIn { from { transform: translateY(60%); } to { transform: translateY(0); } }
@@ -264,6 +281,8 @@ button:focus-visible, input:focus-visible { outline: 3px solid var(--gold); outl
 </style>
 </head>
 <body>
+<div id="talkShade"></div><div id="talkie"><video playsinline preload="auto"></video><div class="tframe"></div><div class="cap"></div></div>
+
 <!-- title -->
 <section class="screen" id="sTitle">
   <div id="titleBox" class="panel">
@@ -372,7 +391,7 @@ const AU = { ctx: null, on: store.get('sound', true), master: null, music: null 
 function audioInit() {
   if (AU.ctx) return; try { AU.ctx = new (window.AudioContext || window.webkitAudioContext)(); } catch (e) { return; }
   AU.master = AU.ctx.createGain(); AU.master.gain.value = AU.on ? .85 : 0; AU.master.connect(AU.ctx.destination);
-  setMusic(AU.want || 'mus_lively.mp3'); loop('amb_jungle.mp3', .12, 'amb');
+  setMusic(AU.want || 'mus_lively.mp3'); loop('amb_jungle.mp3', .12, 'amb'); Talk.preload();
 }
 const MUS = {};
 async function setMusic(url) {
@@ -422,7 +441,7 @@ function noise(dur, f0, f1, vol) { if (!AU.ctx || !AU.on) return; const c = AU.c
   const s = c.createBufferSource(); s.buffer = b; const f = c.createBiquadFilter(); f.type = 'bandpass'; f.Q.value = 1.2; f.frequency.setValueAtTime(f0, c.currentTime); f.frequency.exponentialRampToValueAtTime(f1, c.currentTime + dur);
   const g = c.createGain(); g.gain.setValueAtTime(vol, c.currentTime); g.gain.exponentialRampToValueAtTime(.001, c.currentTime + dur); s.connect(f); f.connect(g); g.connect(AU.master); s.start(); }
 $('#bSound').textContent = 'Sound: ' + (AU.on ? 'On' : 'Off');
-$('#bSound').onclick = () => { audioInit(); AU.on = !AU.on; store.set('sound', AU.on); if (AU.master) AU.master.gain.value = AU.on ? .85 : 0; $('#bSound').textContent = 'Sound: ' + (AU.on ? 'On' : 'Off'); };
+$('#bSound').onclick = () => { audioInit(); AU.on = !AU.on; store.set('sound', AU.on); if (AU.master) AU.master.gain.value = AU.on ? .85 : 0; $('#talkie video').muted = !AU.on; $('#bSound').textContent = 'Sound: ' + (AU.on ? 'On' : 'Off'); };
 
 // ================= screens & popups =================
 function show(id) { for (const s of document.querySelectorAll('.screen')) s.hidden = s.id !== id; $('#talk').classList.toggle('passive', id === 'sHog' || id === 'sM3'); document.body.dataset.scr = id; Guide.show(id === 'sMap'); }
@@ -680,13 +699,51 @@ function found(o) {
   }
   checkHogDone();
 }
+
+// ================= talking pirate: short lip-synced clips of Captain Bluster =================
+const Talk = (() => {
+  const CL = {
+    win:   ['vo/win.mp4',   "Hooray! We did it, matey! That's great work!"],
+    found: ['vo/found.mp4', 'Ye found every last one! Sharp eyes, matey!'],
+    fire:  ['vo/fire.mp4',  "Arrr! We're on fire, matey! Keep it going!"],
+    shot:  ['vo/shot.mp4',  'Shiver me timbers! What a shot, matey!'],
+    fail:  ['vo/fail.mp4',  "Blimey, so close! Let's try that again, matey!"],
+  };
+  const box = $('#talkie'), v = box.querySelector('video'), cap = box.querySelector('.cap'), shade = $('#talkShade');
+  const urls = {}; let busy = false, lastMini = 0, done = null, guard;
+  function preload() { for (const [k, [u]] of Object.entries(CL)) if (!urls[k]) fetch(u).then(r => r.ok ? r.blob() : null).then(b => { if (b) urls[k] = URL.createObjectURL(b); }).catch(() => {}); }
+  function duck(on) {
+    if (!AU.ctx) return; const t = AU.ctx.currentTime;
+    for (const [u, m] of Object.entries(MUS)) { const full = u === 'mus_puzzle.mp3' ? .34 : .3; if (u === AU.want) { m.g.gain.cancelScheduledValues(t); m.g.gain.linearRampToValueAtTime(on ? full * .22 : full, t + .3); } }
+    if (LOOPS.amb) { LOOPS.amb.g.gain.cancelScheduledValues(t); LOOPS.amb.g.gain.linearRampToValueAtTime(on ? .02 : LOOPS.amb.vol, t + .3); }
+  }
+  function finish() { if (!busy) return; busy = false; clearTimeout(guard); v.pause(); box.classList.remove('on'); shade.classList.remove('on'); document.body.classList.remove('talking'); duck(false); const d = done; done = null; d && d(); }
+  v.onended = () => setTimeout(finish, 250);
+  // mode 'big' = centre stage (wins, fails); 'mini' = corner pop-up during play (big combos, golden shots)
+  function play(key, mode = 'big') {
+    return new Promise(res => {
+      const c = CL[key]; if (!c) return res();
+      if (busy) { if (mode === 'mini') return res(); finish(); }
+      if (mode === 'mini') { if (performance.now() - lastMini < 9000) return res(); lastMini = performance.now(); }
+      busy = true; done = res;
+      box.className = mode; cap.innerHTML = `<b>Captain Bluster:</b>${c[1]}`;
+      v.src = urls[key] || c[0]; v.currentTime = 0; v.muted = !AU.on; v.volume = 1;
+      document.body.classList.add('talking'); if (mode === 'big') shade.classList.add('on');
+      requestAnimationFrame(() => box.classList.add('on'));
+      duck(true);
+      const p = v.play(); if (p && p.catch) p.catch(() => { v.muted = true; v.play().catch(() => {}); });
+      guard = setTimeout(finish, 7500);
+    });
+  }
+  return { play, preload, finish, get busy() { return busy; } };
+})();
 function checkHogDone() {
   if (!H.running) return;
   if (H.objs.some(o => !o.found)) return;
   H.running = false; clearInterval(H.timer); G.hogTime = (performance.now() - G.t0) / 1000; SFX.fanfare(); setTimeout(() => { FX.confetti(110); FX.coins(innerWidth / 2, innerHeight * .6, 22); }, 300);
-  setTimeout(() => Guide.react("That's great work, matey! Ye found every last treasure!", 'Victory_Cheer', 3400), 500);
-  clearTalk(); script([['bluster', "That's every last one, {name}! Look, somebody's here to see us…"]]);
-  setTimeout(() => { $('#clueHello').textContent = `Hello, ${G.name || 'matey'}! I'm Marley. I watch over the pelicans of this island. You found every one of them, so here is Sam Lord's clue:`; $('#bubble').hidden = true; popup('pClue'); clearTalk(); SFX.jingle(); }, 3700);
+  clearTalk();
+  setTimeout(() => Talk.play('found', 'big').then(() => { script([['bluster', "Look, {name}, somebody's here to see us…"]]); setTimeout(showClue, 1500); }), 700);
+  const showClue = () => { $('#clueHello').textContent = `Hello, ${G.name || 'matey'}! I'm Marley. I watch over the pelicans of this island. You found every one of them, so here is Sam Lord's clue:`; $('#bubble').hidden = true; popup('pClue'); clearTalk(); SFX.jingle(); };
 }
 function clearHint() { if (H.hint) { H.hint.remove(); H.hint = null; } }
 $('#hintBtn').onclick = () => {
@@ -886,6 +943,7 @@ function goldFx(r, c, targets) {
   FX.ring(x0, y0, '#fff3a0', M.cell * 4); FX.sparkle(x0, y0, 60, 2.2, ['#fff8d0', '#ffd24a', '#ffb02e', '#fff']);
   for (const [R, C] of targets) { const [x, y] = boardXY(R, C); FX.bolt(x0, y0, x, y); }
   FX.text('Golden Pelican!', x0, y0 - M.cell, 'gold');
+  if (!Talk.busy && performance.now() - (M.lastTalk || 0) > 9000) { M.lastTalk = performance.now(); setTimeout(() => Talk.play('shot', 'mini'), 350); }
 }
 function shake(px) { $('#board').animate([{ transform: 'translate(0,0)' }, { transform: `translate(${px}px,${-px / 2}px)` }, { transform: `translate(${-px}px,${px / 2}px)` }, { transform: `translate(${px / 2}px,${px / 3}px)` }, { transform: 'translate(0,0)' }], { duration: 340 }); }
 function flyTo(t, x, y) {
@@ -948,7 +1006,8 @@ $('#bCoin').onclick = () => { if (M.busy || M.coins <= 0 || M.won) return; audio
 const COMBO = ['', '', 'Sweet!', 'Arrr-mazing!', 'Shiver me timbers!', 'Pelican-tastic!', 'Legendary!'];
 function comboCheer(chain) {
   const b = $('#board').getBoundingClientRect(); SFX.combo(chain); FX.text(COMBO[Math.min(chain, 6)], b.left + b.width / 2, b.top + b.height * .45, chain >= 4 ? 'gold' : 'combo');
-  if (chain >= 3) Guide.react(['Arrr! Now that be a broadside!', 'Yo ho ho! Look at \'em tumble!', 'Blow me down, what a combo!'][Math.random() * 3 | 0], 'Victory_Cheer', 2600);
+  if (chain >= 3 && !Talk.busy && performance.now() - (M.lastTalk || 0) > 9000 && M.moves > 0 && !goalsMet()) { M.lastTalk = performance.now(); Talk.play(chain >= 4 ? 'shot' : 'fire', 'mini'); }
+  else if (chain >= 3) Guide.react(['Arrr! Now that be a broadside!', 'Yo ho ho! Look at \'em tumble!', 'Blow me down, what a combo!'][Math.random() * 3 | 0], 'Victory_Cheer', 2600);
 }
 function bigCelebrate(t) { FX.flash('rgba(255,240,180,.6)'); FX.confetti(80); FX.text(t, innerWidth / 2, innerHeight * .4, 'gold'); }
 function checkM3End() {
@@ -956,10 +1015,10 @@ function checkM3End() {
   if (goalsMet()) { M.won = true; clearInterval(M.timer); clearHint(); const secs = (performance.now() - M.t0) / 1000; m3Win(secs <= LV.tokenTime); return; }
   if (M.moves <= 0) {
     clearInterval(M.timer); clearHint(); SFX.fail();
-    Guide.react(['Blimey! Out o\' moves, matey! Even ol\' Bluster sinks a ship now an\' then. Have another go!', 'Shiver me timbers, so close! Them pelicans be countin\' on ye. Try again!'][Math.random() * 2 | 0], 'Look_Around_Dumbfounded', 5200);
+    const failTalk = sleep(500).then(() => Talk.play('fail', 'big'));
     const left = ['brown', 'white', 'pink', 'net'].filter(k => (M.got[k] || 0) < GOALS[k]).map(k => `${GOALS[k] - (M.got[k] || 0)} ${k === 'net' ? 'nets' : KNAME[k] + ' pelicans'}`).join(', ');
     $('#m3EndTitle').textContent = 'Out of moves!'; $('#m3EndTxt').textContent = `So close! Still to go: ${left}.`;
-    $('#bMore').hidden = G.tokens <= 0 || M.extra; setTimeout(() => popup('pM3End'), 900);
+    $('#bMore').hidden = G.tokens <= 0 || M.extra; failTalk.then(() => { if (!M.won && M.moves <= 0) { popup('pM3End'); Guide.react('Even ol\' Bluster sinks a ship now an\' then. Have another go!', 'Look_Around_Dumbfounded', 3600); } });
   }
 }
 $('#bM3Retry').onclick = () => { closePop(); startM3(); };
@@ -978,8 +1037,7 @@ function startM3() {
 $('#bToM3').onclick = () => { SFX.click(); startM3(); };
 async function m3Win(fast) {
   SFX.fanfare(); FX.confetti(160); FX.coins(innerWidth / 2, innerHeight * .55, 30); bigCelebrate('Puzzle complete!');
-  Guide.react(["That's great work, matey! Yo ho ho!", 'Shiver me timbers! Ye freed every pelican!', 'Arrr! Ye be a true pirate o\' Barbados!'][Math.random() * 3 | 0], 'Victory_Cheer', 5200);
-  await sleep(2600);
+  Talk.finish(); await sleep(900); await Talk.play('win', 'big'); FX.confetti(90);
   if (fast) { G.tokens++; store.set('tokens', G.tokens); }
   const first = !G.done.pelican; G.done.pelican = true; store.set('done', G.done);
   const t = G.hogTime | 0; $('#doneTime').textContent = `${t / 60 | 0}:${String(t % 60).padStart(2, '0')}`;
