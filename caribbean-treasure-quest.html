@@ -602,7 +602,8 @@ addEventListener('resize', fitMap);
 async function openMap(intro) {
   show('sMap'); setMusic('mus_lively.mp3'); drawMap(); fitMap(); ambVol(.12);
   if (intro) {
-    script([['bluster', "Ahoy, {name}! Welcome to Barbados, the jewel of the Caribbean!"],
+    await sleep(700); await Talk.play('welcome', 'big');
+    script([['bluster', "Barbados, {name}, the jewel of the Caribbean!"],
       ['bluster', "Long ago, the pirate Sam Lord hid his treasure on this island, and left clues from one end of it to the other."],
       ['jinx', "Our first stop is Pelican Island, right by the harbour. There's a souvenir shop there stuffed to the roof with treasures!"],
       ['biscuit', "Legend says Sam Lord hid his first clue among the pelicans. Find them all, and mind you don't break any pottery!"],
@@ -703,6 +704,7 @@ function found(o) {
 // ================= talking pirate: short lip-synced clips of Captain Bluster =================
 const Talk = (() => {
   const CL = {
+    welcome: ['vo/welcome.mp4', "Ahoy, matey! Welcome to Barbados! Let's go find Sam Lord's treasure!"],
     win:   ['vo/win.mp4',   "Hooray! We did it, matey! That's great work!"],
     found: ['vo/found.mp4', 'Ye found every last one! Sharp eyes, matey!'],
     fire:  ['vo/fire.mp4',  "Arrr! We're on fire, matey! Keep it going!"],
