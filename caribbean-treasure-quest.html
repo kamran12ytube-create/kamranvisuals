@@ -391,11 +391,11 @@ const AU = { ctx: null, on: store.get('sound', true), master: null, music: null 
 function audioInit() {
   if (AU.ctx) return; try { AU.ctx = new (window.AudioContext || window.webkitAudioContext)(); } catch (e) { return; }
   AU.master = AU.ctx.createGain(); AU.master.gain.value = AU.on ? .85 : 0; AU.master.connect(AU.ctx.destination);
-  setMusic(AU.want || 'pan_map.mp3');  Talk.preload();
+  setMusic(AU.want || 'caribbean_beach.mp3');  Talk.preload();
 }
 const MUS = {};
 async function setMusic(url) {
-  AU.want = url; if (!AU.ctx) return; const vol = url === 'pan_puzzle.mp3' ? .34 : .3;
+  AU.want = url; if (!AU.ctx) return; const vol = url === 'caribbean_beach.mp3' ? .34 : .3;
   for (const [u, m] of Object.entries(MUS)) if (u !== url) m.g.gain.linearRampToValueAtTime(0, AU.ctx.currentTime + 1);
   if (MUS[url]) { MUS[url].g.gain.linearRampToValueAtTime(vol, AU.ctx.currentTime + 1); return; }
   try { const buf = await fetch(url).then(r => r.arrayBuffer()).then(b => new Promise((res, rej) => AU.ctx.decodeAudioData(b, res, rej)));
@@ -705,7 +705,7 @@ async function unlockNext() {
 function fitMap() { const vw = innerWidth, vh = innerHeight, s = Math.min(vw / 1536, vh / 1152) * .98; $('#mapFit').style.transform = `translate(${-768 * s}px, ${-576 * s}px) scale(${s})`; }
 addEventListener('resize', fitMap);
 async function openMap(intro) {
-  show('sMap'); setMusic('pan_map.mp3'); drawMap(); fitMap(); ambVol(.12);
+  show('sMap'); setMusic('caribbean_beach.mp3'); drawMap(); fitMap(); ambVol(.12);
   if (intro) {
     await sleep(700); await Talk.play('welcome', 'big');
     script([['bluster', "Barbados, {name}, the jewel of the Caribbean!"],
@@ -821,7 +821,7 @@ const Talk = (() => {
   function preload() { for (const [k, [u]] of Object.entries(CL)) if (!urls[k]) fetch(u).then(r => r.ok ? r.blob() : null).then(b => { if (b) urls[k] = URL.createObjectURL(b); }).catch(() => {}); }
   function duck(on) {
     if (!AU.ctx) return; const t = AU.ctx.currentTime;
-    for (const [u, m] of Object.entries(MUS)) { const full = u === 'pan_puzzle.mp3' ? .34 : .3; if (u === AU.want) { m.g.gain.cancelScheduledValues(t); m.g.gain.linearRampToValueAtTime(on ? full * .22 : full, t + .3); } }
+    for (const [u, m] of Object.entries(MUS)) { const full = u === 'caribbean_beach.mp3' ? .34 : .3; if (u === AU.want) { m.g.gain.cancelScheduledValues(t); m.g.gain.linearRampToValueAtTime(on ? full * .22 : full, t + .3); } }
     if (LOOPS.amb) { LOOPS.amb.g.gain.cancelScheduledValues(t); LOOPS.amb.g.gain.linearRampToValueAtTime(on ? .02 : LOOPS.amb.vol, t + .3); }
   }
   function finish() { if (!busy) return; busy = false; clearTimeout(guard); v.pause(); box.classList.remove('on'); shade.classList.remove('on'); document.body.classList.remove('talking'); duck(false); const d = done; done = null; d && d(); }
@@ -869,7 +869,7 @@ $('#bInfo').onclick = () => { SFX.click(); popup('pInfo'); };
 $('#bPause').onclick = () => { SFX.click(); popup('pPause'); };
 $('#bToMap').onclick = () => { closePop(); clearInterval(H.timer); clearInterval(M.timer); H.running = false; openMap(false); };
 function startHog() {
-  clearTalk(); show('sHog'); setMusic('pan_map.mp3'); ambVol(.05); setBar(); buildScene(); G.hints = 3; $('#hintN').textContent = 3; $('#hintBtn').classList.remove('cool'); H.score = 0; $('#hogScore').textContent = 'Score 0';
+  clearTalk(); show('sHog'); setMusic('caribbean_beach.mp3'); ambVol(.05); setBar(); buildScene(); G.hints = 3; $('#hintN').textContent = 3; $('#hintBtn').classList.remove('cool'); H.score = 0; $('#hogScore').textContent = 'Score 0';
   requestAnimationFrame(() => fitScene(true)); G.t0 = performance.now(); H.running = true; clearInterval(H.timer);
   H.timer = setInterval(() => { if (openVeil) { G.t0 += 1000; return; } const s = (performance.now() - G.t0) / 1000 | 0; $('#hogTime').textContent = `${s / 60 | 0}:${String(s % 60).padStart(2, '0')}`; }, 1000);
   script([['jinx', "Welcome to the Pelican Island souvenir shop! Find everything on the list, {name}."], ['biscuit', 'And keep your eyes peeled for the 5 hidden pelicans. We need every one!']]);
@@ -1137,7 +1137,7 @@ $('#bM3Pause').onclick = () => { SFX.click(); popup('pPause'); };
 $('#bM3Info').onclick = () => { SFX.click(); popup('pM3Info'); };
 function m3Tick() { if (openVeil) { M.t0 += 500; return; } const left = Math.max(0, LV.tokenTime - (performance.now() - M.t0) / 1000 | 0); $('#m3Time').textContent = `${left / 60 | 0}:${String(left % 60).padStart(2, '0')}`; $('#m3Time').style.color = left ? '' : '#9aa'; }
 function startM3() {
-  closePop(); clearTalk(); show('sM3'); setMusic('pan_puzzle.mp3'); M.moves = LV.moves; M.got = {}; M.won = false; M.sinceBoost = 0; M.busy = false; M.sel = null; M.coins = LV.coins; M.coinMode = false; M.extra = false;
+  closePop(); clearTalk(); show('sM3'); setMusic('caribbean_beach.mp3'); M.moves = LV.moves; M.got = {}; M.won = false; M.sinceBoost = 0; M.busy = false; M.sel = null; M.coins = LV.coins; M.coinMode = false; M.extra = false;
   requestAnimationFrame(() => { buildBoard(); renderGoals(); armHint(); });
   M.t0 = performance.now(); clearInterval(M.timer); M.timer = setInterval(m3Tick, 500);
   if (!store.get('m3help2', false)) { store.set('m3help2', true); setTimeout(() => popup('pM3Info'), 400); }
@@ -1153,7 +1153,7 @@ async function m3Win(fast) {
   const score = H.score + M.moves * 50 + (fast ? 500 : 0); $('#doneScore').textContent = 0;
   const stars = 1 + (G.hints >= 1 ? 1 : 0) + (fast ? 1 : 0);
   $('#tokTxt').textContent = fast ? 'Golden Pelican Token won!' : 'Token missed (finish faster)'; $('#tokImg').style.opacity = fast ? 1 : .35;
-  M.firstWin = first; show('sMap'); setMusic('pan_map.mp3'); drawMap(first); fitMap(); $('#stars').innerHTML = '<span>★</span><span>★</span><span>★</span>'; popup('pDone');
+  M.firstWin = first; show('sMap'); setMusic('caribbean_beach.mp3'); drawMap(first); fitMap(); $('#stars').innerHTML = '<span>★</span><span>★</span><span>★</span>'; popup('pDone');
   // stars pop in one by one, score counts up
   const st = $('#stars').children; for (let i = 0; i < 3; i++) { await sleep(380); if (i < stars) { st[i].classList.add('on', 'pop'); SFX.star(i); const r = st[i].getBoundingClientRect(); FX.sparkle(r.left + r.width / 2, r.top + r.height / 2, 22, 1); } }
   const t0 = performance.now(); (function count() { const k = Math.min(1, (performance.now() - t0) / 900); $('#doneScore').textContent = Math.round(score * k); if (k < 1) requestAnimationFrame(count); })();
