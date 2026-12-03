@@ -391,11 +391,11 @@ const AU = { ctx: null, on: store.get('sound', true), master: null, music: null 
 function audioInit() {
   if (AU.ctx) return; try { AU.ctx = new (window.AudioContext || window.webkitAudioContext)(); } catch (e) { return; }
   AU.master = AU.ctx.createGain(); AU.master.gain.value = AU.on ? .85 : 0; AU.master.connect(AU.ctx.destination);
-  setMusic(AU.want || 'mus_lively.mp3'); loop('amb_jungle.mp3', .12, 'amb'); Talk.preload();
+  setMusic(AU.want || 'pan_map.mp3');  Talk.preload();
 }
 const MUS = {};
 async function setMusic(url) {
-  AU.want = url; if (!AU.ctx) return; const vol = url === 'mus_puzzle.mp3' ? .34 : .3;
+  AU.want = url; if (!AU.ctx) return; const vol = url === 'pan_puzzle.mp3' ? .34 : .3;
   for (const [u, m] of Object.entries(MUS)) if (u !== url) m.g.gain.linearRampToValueAtTime(0, AU.ctx.currentTime + 1);
   if (MUS[url]) { MUS[url].g.gain.linearRampToValueAtTime(vol, AU.ctx.currentTime + 1); return; }
   try { const buf = await fetch(url).then(r => r.arrayBuffer()).then(b => new Promise((res, rej) => AU.ctx.decodeAudioData(b, res, rej)));
@@ -501,10 +501,108 @@ const FX = (() => {
   };
 })();
 
+// ================= Captain Bluster add-ons: proper dagger, treasure map in hand, map-holding pose =================
+const PirateMod = (() => {
+  const BB = [[0.752, 0.632], [0.74, 0.747], [0.656, 0.833], [0.597, 0.879], [0.549, 0.908], [0.477, 0.983], [0.453, 0.983], [0.43, 0.983], [0.418, 0.989], [0.394, 1.0], [0.358, 0.943], [0.298, 0.908], [0.227, 0.891], [0.179, 0.891], [0.155, 0.885], [0.107, 0.856], [0.072, 0.782], [0.024, 0.632], [0.0, 0.172], [0.012, 0.121], [0.036, 0.075], [0.084, 0.023], [0.143, 0.0], [0.203, 0.034], [0.239, 0.103], [0.262, 0.138], [0.286, 0.19], [0.346, 0.328], [0.394, 0.391], [0.453, 0.437], [0.537, 0.5], [0.585, 0.529], [0.656, 0.552], [0.716, 0.58], [0.752, 0.632]];
+  const N = n => THREE.PropertyBinding.sanitizeNodeName(n);
+  function mapTexture() {
+    const c = document.createElement('canvas'); c.width = 512; c.height = 384; const x = c.getContext('2d');
+    const g = x.createRadialGradient(256, 192, 40, 256, 192, 300); g.addColorStop(0, '#f6e3b4'); g.addColorStop(.7, '#e2c487'); g.addColorStop(1, '#b98d4e'); x.fillStyle = g; x.fillRect(0, 0, 512, 384);
+    for (let i = 0; i < 900; i++) { x.fillStyle = 'rgba(120,80,30,' + (Math.random() * .08) + ')'; x.fillRect(Math.random() * 512, Math.random() * 384, 2 + Math.random() * 6, 1 + Math.random() * 3); }
+    x.strokeStyle = 'rgba(90,60,25,.35)'; x.lineWidth = 2; for (let i = 0; i < 6; i++) { x.beginPath(); x.arc(256, 192, 60 + i * 34, 0, 7); x.stroke(); }
+    // sea waves
+    x.strokeStyle = 'rgba(40,90,120,.55)'; x.lineWidth = 2.5; for (const [wx, wy] of [[60, 70], [420, 90], [70, 300], [440, 310], [380, 200]]) { x.beginPath(); for (let k = 0; k < 3; k++) x.arc(wx + k * 14, wy, 7, Math.PI, 0); x.stroke(); }
+    // Barbados
+    const S = 300, ox = 256 - .75 * S / 2, oy = 40;
+    x.beginPath(); BB.forEach(([u, v], i) => { const px = ox + u * S, py = oy + v * S; i ? x.lineTo(px, py) : x.moveTo(px, py); }); x.closePath();
+    x.fillStyle = '#7fae5a'; x.fill(); x.lineWidth = 5; x.strokeStyle = '#4a3416'; x.stroke(); x.lineWidth = 9; x.strokeStyle = 'rgba(60,120,150,.35)'; x.stroke();
+    // dotted route + X
+    x.setLineDash([10, 9]); x.lineWidth = 5; x.strokeStyle = '#b3261e'; x.beginPath(); x.moveTo(ox + .34 * S, oy + .82 * S); x.bezierCurveTo(ox + .45 * S, oy + .5 * S, ox + .55 * S, oy + .75 * S, ox + .78 * S, oy + .58 * S); x.stroke(); x.setLineDash([]);
+    const X = ox + .8 * S, Y = oy + .56 * S; x.lineWidth = 9; x.strokeStyle = '#b3261e'; x.beginPath(); x.moveTo(X - 16, Y - 16); x.lineTo(X + 16, Y + 16); x.moveTo(X + 16, Y - 16); x.lineTo(X - 16, Y + 16); x.stroke();
+    // compass rose
+    x.fillStyle = '#4a3416'; x.save(); x.translate(80, 300); for (let k = 0; k < 4; k++) { x.rotate(Math.PI / 2); x.beginPath(); x.moveTo(0, -34); x.lineTo(8, 0); x.lineTo(-8, 0); x.fill(); } x.restore();
+    x.strokeStyle = 'rgba(80,50,20,.8)'; x.lineWidth = 6; x.strokeRect(6, 6, 500, 372);
+    const t = new THREE.CanvasTexture(c); t.encoding = THREE.sRGBEncoding; t.anisotropy = 4; return t;
+  }
+  function makeMap() {
+    const W = .36, H = .27, geo = new THREE.PlaneGeometry(W, H, 16, 2), p = geo.attributes.position;
+    for (let i = 0; i < p.count; i++) { const u = p.getX(i) / (W / 2); p.setZ(i, -.03 * u * u); } geo.computeVertexNormals();
+    const mat = new THREE.MeshStandardMaterial({ map: mapTexture(), side: THREE.DoubleSide, roughness: .9 });
+    const grp = new THREE.Group(); grp.add(new THREE.Mesh(geo, mat));
+    const rollM = new THREE.MeshStandardMaterial({ color: 0xd9b878, roughness: .85 });
+    for (const sx of [-1, 1]) { const r = new THREE.Mesh(new THREE.CylinderGeometry(.016, .016, H * 1.04, 12), rollM); r.position.set(sx * W / 2, 0, -.03 + .012); grp.add(r); }
+    return grp;
+  }
+  function makeDagger() {
+    const g = new THREE.Group();
+    const sh = new THREE.Shape(); sh.moveTo(0, -.014); sh.lineTo(.13, -.010); sh.quadraticCurveTo(.17, -.004, .19, .004); sh.quadraticCurveTo(.16, .012, .13, .014); sh.lineTo(0, .015); sh.lineTo(0, -.014);
+    const blade = new THREE.Mesh(new THREE.ExtrudeGeometry(sh, { depth: .003, bevelEnabled: true, bevelThickness: .002, bevelSize: .002, bevelSegments: 1 }),
+      new THREE.MeshPhongMaterial({ color: 0xc9d3de, specular: 0xffffff, shininess: 120, emissive: 0x1a2028 }));
+    blade.position.z = -.0015; g.add(blade);
+    const fuller = new THREE.Mesh(new THREE.BoxGeometry(.11, .004, .0075), new THREE.MeshPhongMaterial({ color: 0x7d8894, shininess: 60 })); fuller.position.set(.06, .001, 0); g.add(fuller);
+    const gold = new THREE.MeshPhongMaterial({ color: 0xd9a632, specular: 0xfff0b0, shininess: 80 });
+    const guard = new THREE.Mesh(new THREE.BoxGeometry(.012, .06, .016), gold); guard.position.x = -.004; g.add(guard);
+    for (const sy of [-1, 1]) { const b = new THREE.Mesh(new THREE.SphereGeometry(.009, 10, 8), gold); b.position.set(-.004, sy * .032, 0); g.add(b); }
+    const grip = new THREE.Mesh(new THREE.CylinderGeometry(.0095, .011, .085, 12), new THREE.MeshPhongMaterial({ color: 0x3b2314, shininess: 10 })); grip.rotation.z = Math.PI / 2; grip.position.x = -.05; g.add(grip);
+    for (let k = 0; k < 4; k++) { const w = new THREE.Mesh(new THREE.TorusGeometry(.0105, .0022, 6, 14), gold); w.rotation.y = Math.PI / 2; w.position.x = -.022 - k * .019; g.add(w); }
+    const pom = new THREE.Mesh(new THREE.SphereGeometry(.015, 14, 10), gold); pom.position.x = -.097; g.add(pom);
+    return g;
+  }
+  // remove the model's baked blade + pipe bowl (it read as a pipe) by folding those vertices into the mouth
+  function removeBakedKnife(mesh) {
+    const pos = mesh.geometry.attributes.position; let n = 0;
+    for (let i = 0; i < pos.count; i++) {
+      const x = pos.getX(i) * 100, y = pos.getY(i) * 100, z = pos.getZ(i) * 100;
+      const blade = x > -.075 && x < .105 && Math.abs(y - 1.40) < .014 && z > -.01;
+      const bowl = x < -.068 && x > -.27 && y > 1.355 && y < 1.66 && z > .03 && (x < -.11 || Math.abs(y - 1.40) < .018);
+      if (blade || bowl) { pos.setXYZ(i, -.0002, .01398, .0004); n++; }
+    }
+    pos.needsUpdate = true; return n;
+  }
+  function apply(g) {
+    const m = g.scene; let mesh; m.traverse(o => { if (o.isSkinnedMesh) mesh = o; });
+    const B = n => m.getObjectByName(N('mixamorig:' + n));
+    const bones = { head: B('Head'), spine: B('Spine2'), la: B('LeftArm'), lf: B('LeftForeArm'), lh: B('LeftHand'), ra: B('RightArm'), rf: B('RightForeArm') };
+    removeBakedKnife(mesh);
+    // build props in the model's own (bind-pose) space, then hand them to bones
+    mesh.skeleton.pose(); m.updateMatrixWorld(true);
+    const dag = makeDagger(); dag.position.set(-.06, 1.413, .09); dag.rotation.y = -.12; m.add(dag); m.updateMatrixWorld(true); bones.head.attach(dag);
+    const map = makeMap(); m.add(map);
+    const st = { mapHold: true, w: 1, wantW: 1, map, bones };
+    const v = new THREE.Vector3(), v2 = new THREE.Vector3(), q = new THREE.Quaternion(), q2 = new THREE.Quaternion(), pq = new THREE.Quaternion();
+    // rotate bone so its child points along a world direction (blend k)
+    function aim(bone, child, dir, k) {
+      bone.updateWorldMatrix(true, false); child.updateWorldMatrix(false, false);
+      const a = bone.getWorldPosition(v), b = child.getWorldPosition(v2); const cur = b.sub(a).normalize();
+      q.setFromUnitVectors(cur, dir); bone.getWorldQuaternion(q2); q2.premultiply(q);
+      bone.parent.getWorldQuaternion(pq); q2.premultiply(pq.invert());
+      bone.quaternion.slerp(q2, k);
+    }
+    const toW = new THREE.Vector3(), sp = new THREE.Quaternion();
+    function update(dt) {
+      st.w += (st.wantW - st.w) * Math.min(1, dt * 6);
+      const k = st.w;
+      if (k > .01) {
+        // left arm holds the map up in front of the chest (directions in the body's frame)
+        bones.spine.getWorldQuaternion(sp);
+        aim(bones.la, bones.lf, toW.set(.25, -.85, .45).normalize().applyQuaternion(sp), k);
+        aim(bones.lf, bones.lh, toW.set(-.45, .62, .65).normalize().applyQuaternion(sp), k);
+      }
+      // map sits in the left hand, facing out from the chest
+      bones.lh.updateWorldMatrix(true, false); bones.lh.getWorldPosition(v); m.worldToLocal(v);
+      bones.spine.getWorldQuaternion(sp); m.getWorldQuaternion(q); q.invert().multiply(sp);
+      map.position.copy(v); map.quaternion.copy(q);
+      map.rotateX(-.35); map.rotateY(.18); map.translateX(-.17); map.translateY(.04); map.translateZ(.02);
+    }
+    return { st, update, holdMap(on) { st.wantW = on ? 1 : 0; } };
+  }
+  return { apply };
+})();
+
 // ================= 3D guide (Captain Bluster, made in Meshy) =================
 const Guide = (() => {
-  const cv = $('#guide'); let renderer, scene, cam, mixer, acts = {}, cur, ready = false, wantTalk = false, visible = false, visibleReact = false;
-  function play(n, fade = .3, once = false) { const a = acts[n]; if (!a || a === cur) return; a.reset(); a.setLoop(once ? THREE.LoopOnce : THREE.LoopRepeat); a.clampWhenFinished = once; a.play(); if (cur) a.crossFadeFrom(cur, fade, false); cur = a; }
+  const cv = $('#guide'); let PM = null, gestT = 0, gestOn = false; let renderer, scene, cam, mixer, acts = {}, cur, ready = false, wantTalk = false, visible = false, visibleReact = false;
+  function play(n, fade = .3, once = false) { const a = acts[n]; if (!a || a === cur) return; a.reset(); a.setLoop(once ? THREE.LoopOnce : THREE.LoopRepeat); a.clampWhenFinished = once; a.play(); if (cur) a.crossFadeFrom(cur, fade, false); cur = a; if (PM) PM.holdMap(n !== 'Victory_Cheer'); }
   async function load(onProg) {
     if (!window.THREE) return;
     try {
@@ -519,7 +617,7 @@ const Guide = (() => {
       scene = new THREE.Scene(); scene.add(new THREE.HemisphereLight(0xfff4e0, 0x50402a, 1.3)); const d = new THREE.DirectionalLight(0xffffff, 1.4); d.position.set(2, 4, 3); scene.add(d);
       cam = new THREE.PerspectiveCamera(30, 1, .1, 50); cam.position.set(0, 1.05, 4.9); cam.lookAt(0, .92, 0);
       const m = g.scene; const box = new THREE.Box3().setFromObject(m), s = 1.86 / box.getSize(new THREE.Vector3()).y; m.scale.setScalar(s); const b2 = new THREE.Box3().setFromObject(m); m.position.y -= b2.min.y; m.rotation.y = .35;
-      m.traverse(o => { if (o.isMesh) o.frustumCulled = false; }); scene.add(m);
+      m.traverse(o => { if (o.isMesh) o.frustumCulled = false; }); scene.add(m); try { PM = PirateMod.apply(g); } catch (e) { console.warn('pirate mod', e); }
       mixer = new THREE.AnimationMixer(m);
       for (const c of g.animations) { for (const t of c.tracks) if (/Hips\.position$/.test(t.name)) { const v = t.values, x0 = v[0], z0 = v[2]; for (let i = 0; i < v.length; i += 3) { v[i] = x0; v[i + 2] = z0; } } acts[c.name] = mixer.clipAction(c); }
       play('Idle', 0); ready = true; resize(); tick();
@@ -528,11 +626,14 @@ const Guide = (() => {
   function resize() { if (!renderer) return; const w = cv.clientWidth || 200, h = cv.clientHeight || 300; renderer.setSize(w, h, false); cam.aspect = w / h; cam.updateProjectionMatrix(); }
   addEventListener('resize', resize);
   let last = performance.now();
-  function tick() { requestAnimationFrame(tick); const now = performance.now(), dt = Math.min(.1, (now - last) / 1000); last = now; if ((!visible && !visibleReact) || !ready) return; mixer.update(dt); renderer.render(scene, cam); }
+  function tick() { requestAnimationFrame(tick); const now = performance.now(), dt = Math.min(.1, (now - last) / 1000); last = now; if ((!visible && !visibleReact) || !ready) return; mixer.update(dt);
+    // idle: every few seconds he gestures with his free hand while holding the map, instead of just swaying
+    if (cur === acts.Idle && !wantTalk) { gestT += dt; if (gestT > 5.5) { gestT = 0; gestOn = true; play('Talk_with_Hands_Open', .4); setTimeout(() => { if (gestOn && !wantTalk && cur === acts.Talk_with_Hands_Open) play('Idle', .5); gestOn = false; }, 2600); } } else if (cur !== acts.Talk_with_Hands_Open) gestT = 0;
+    if (PM) PM.update(dt); renderer.render(scene, cam); }
   return {
     load, get ready() { return ready; },
     show(v) { visible = v; cv.hidden = (!v && !visibleReact) || !ready; $('#talk').classList.toggle('withGuide', v && ready && innerWidth > 640); if (v) resize(); },
-    talk(on) { wantTalk = on; if (!ready) return; play(on ? 'Talk_with_Hands_Open' : 'Idle'); },
+    talk(on) { wantTalk = on; gestOn = false; if (!ready) return; play(on ? 'Talk_with_Hands_Open' : 'Idle'); },
     cheer() { if (ready) { play('Victory_Cheer', .2); setTimeout(() => play('Idle'), 5200); } },
     // pirate pops up (on any screen), plays a move and says something in a comic bubble
     react(text, anim = 'Victory_Cheer', ms = 3600) {
@@ -600,7 +701,7 @@ async function unlockNext() {
 function fitMap() { const vw = innerWidth, vh = innerHeight, s = Math.min(vw / 1536, vh / 1152) * .98; $('#mapFit').style.transform = `translate(${-768 * s}px, ${-576 * s}px) scale(${s})`; }
 addEventListener('resize', fitMap);
 async function openMap(intro) {
-  show('sMap'); setMusic('mus_lively.mp3'); drawMap(); fitMap(); ambVol(.12);
+  show('sMap'); setMusic('pan_map.mp3'); drawMap(); fitMap(); ambVol(.12);
   if (intro) {
     await sleep(700); await Talk.play('welcome', 'big');
     script([['bluster', "Barbados, {name}, the jewel of the Caribbean!"],
@@ -708,7 +809,7 @@ const Talk = (() => {
     win:   ['vo/win.mp4',   "Hooray! We did it, matey! That's great work!"],
     found: ['vo/found.mp4', 'Ye found every last one! Sharp eyes, matey!'],
     fire:  ['vo/fire.mp4',  "Arrr! We're on fire, matey! Keep it going!"],
-    shot:  ['vo/shot.mp4',  'Shiver me timbers! What a shot, matey!'],
+    shot:  ['vo/shot.mp4',  'Shiver me timbers! What a shot!'],
     fail:  ['vo/fail.mp4',  "Blimey, so close! Let's try that again, matey!"],
   };
   const box = $('#talkie'), v = box.querySelector('video'), cap = box.querySelector('.cap'), shade = $('#talkShade');
@@ -716,7 +817,7 @@ const Talk = (() => {
   function preload() { for (const [k, [u]] of Object.entries(CL)) if (!urls[k]) fetch(u).then(r => r.ok ? r.blob() : null).then(b => { if (b) urls[k] = URL.createObjectURL(b); }).catch(() => {}); }
   function duck(on) {
     if (!AU.ctx) return; const t = AU.ctx.currentTime;
-    for (const [u, m] of Object.entries(MUS)) { const full = u === 'mus_puzzle.mp3' ? .34 : .3; if (u === AU.want) { m.g.gain.cancelScheduledValues(t); m.g.gain.linearRampToValueAtTime(on ? full * .22 : full, t + .3); } }
+    for (const [u, m] of Object.entries(MUS)) { const full = u === 'pan_puzzle.mp3' ? .34 : .3; if (u === AU.want) { m.g.gain.cancelScheduledValues(t); m.g.gain.linearRampToValueAtTime(on ? full * .22 : full, t + .3); } }
     if (LOOPS.amb) { LOOPS.amb.g.gain.cancelScheduledValues(t); LOOPS.amb.g.gain.linearRampToValueAtTime(on ? .02 : LOOPS.amb.vol, t + .3); }
   }
   function finish() { if (!busy) return; busy = false; clearTimeout(guard); v.pause(); box.classList.remove('on'); shade.classList.remove('on'); document.body.classList.remove('talking'); duck(false); const d = done; done = null; d && d(); }
@@ -727,7 +828,7 @@ const Talk = (() => {
     return new Promise(res => {
       const c = CL[key]; if (!c) return res();
       if (busy) { if (mode === 'mini') return res(); finish(); }
-      if (mode === 'mini') { if (performance.now() - lastMini < 9000) return res(); lastMini = performance.now(); }
+      if (mode === 'mini') { if (performance.now() - lastMini < 14000) return res(); lastMini = performance.now(); }
       busy = true; done = res;
       box.className = mode; cap.innerHTML = `<b>Captain Bluster:</b>${c[1]}`;
       v.src = urls[key] || c[0]; v.currentTime = 0; v.muted = !AU.on; v.volume = 1;
@@ -764,7 +865,7 @@ $('#bInfo').onclick = () => { SFX.click(); popup('pInfo'); };
 $('#bPause').onclick = () => { SFX.click(); popup('pPause'); };
 $('#bToMap').onclick = () => { closePop(); clearInterval(H.timer); clearInterval(M.timer); H.running = false; openMap(false); };
 function startHog() {
-  clearTalk(); show('sHog'); setMusic('mus_lively.mp3'); ambVol(.05); setBar(); buildScene(); G.hints = 3; $('#hintN').textContent = 3; $('#hintBtn').classList.remove('cool'); H.score = 0; $('#hogScore').textContent = 'Score 0';
+  clearTalk(); show('sHog'); setMusic('pan_map.mp3'); ambVol(.05); setBar(); buildScene(); G.hints = 3; $('#hintN').textContent = 3; $('#hintBtn').classList.remove('cool'); H.score = 0; $('#hogScore').textContent = 'Score 0';
   requestAnimationFrame(() => fitScene(true)); G.t0 = performance.now(); H.running = true; clearInterval(H.timer);
   H.timer = setInterval(() => { if (openVeil) { G.t0 += 1000; return; } const s = (performance.now() - G.t0) / 1000 | 0; $('#hogTime').textContent = `${s / 60 | 0}:${String(s % 60).padStart(2, '0')}`; }, 1000);
   script([['jinx', "Welcome to the Pelican Island souvenir shop! Find everything on the list, {name}."], ['biscuit', 'And keep your eyes peeled for the 5 hidden pelicans. We need every one!']]);
@@ -1032,7 +1133,7 @@ $('#bM3Pause').onclick = () => { SFX.click(); popup('pPause'); };
 $('#bM3Info').onclick = () => { SFX.click(); popup('pM3Info'); };
 function m3Tick() { if (openVeil) { M.t0 += 500; return; } const left = Math.max(0, LV.tokenTime - (performance.now() - M.t0) / 1000 | 0); $('#m3Time').textContent = `${left / 60 | 0}:${String(left % 60).padStart(2, '0')}`; $('#m3Time').style.color = left ? '' : '#9aa'; }
 function startM3() {
-  closePop(); clearTalk(); show('sM3'); setMusic('mus_puzzle.mp3'); M.moves = LV.moves; M.got = {}; M.won = false; M.sinceBoost = 0; M.busy = false; M.sel = null; M.coins = LV.coins; M.coinMode = false; M.extra = false;
+  closePop(); clearTalk(); show('sM3'); setMusic('pan_puzzle.mp3'); M.moves = LV.moves; M.got = {}; M.won = false; M.sinceBoost = 0; M.busy = false; M.sel = null; M.coins = LV.coins; M.coinMode = false; M.extra = false;
   requestAnimationFrame(() => { buildBoard(); renderGoals(); armHint(); });
   M.t0 = performance.now(); clearInterval(M.timer); M.timer = setInterval(m3Tick, 500);
   if (!store.get('m3help2', false)) { store.set('m3help2', true); setTimeout(() => popup('pM3Info'), 400); }
@@ -1048,7 +1149,7 @@ async function m3Win(fast) {
   const score = H.score + M.moves * 50 + (fast ? 500 : 0); $('#doneScore').textContent = 0;
   const stars = 1 + (G.hints >= 1 ? 1 : 0) + (fast ? 1 : 0);
   $('#tokTxt').textContent = fast ? 'Golden Pelican Token won!' : 'Token missed (finish faster)'; $('#tokImg').style.opacity = fast ? 1 : .35;
-  M.firstWin = first; show('sMap'); setMusic('mus_lively.mp3'); drawMap(first); fitMap(); $('#stars').innerHTML = '<span>★</span><span>★</span><span>★</span>'; popup('pDone');
+  M.firstWin = first; show('sMap'); setMusic('pan_map.mp3'); drawMap(first); fitMap(); $('#stars').innerHTML = '<span>★</span><span>★</span><span>★</span>'; popup('pDone');
   // stars pop in one by one, score counts up
   const st = $('#stars').children; for (let i = 0; i < 3; i++) { await sleep(380); if (i < stars) { st[i].classList.add('on', 'pop'); SFX.star(i); const r = st[i].getBoundingClientRect(); FX.sparkle(r.left + r.width / 2, r.top + r.height / 2, 22, 1); } }
   const t0 = performance.now(); (function count() { const k = Math.min(1, (performance.now() - t0) / 900); $('#doneScore').textContent = Math.round(score * k); if (k < 1) requestAnimationFrame(count); })();
