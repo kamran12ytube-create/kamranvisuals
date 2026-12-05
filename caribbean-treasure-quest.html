@@ -394,13 +394,15 @@ function audioInit() {
   setMusic(AU.want || 'caribbean_beach.mp3');  Talk.preload();
 }
 const MUS = {};
+const MUSIC_VOL = .2;   // soft background level, so the music never competes with play or the pirate's voice
 async function setMusic(url) {
-  AU.want = url; if (!AU.ctx) return; const vol = url === 'caribbean_beach.mp3' ? .34 : .3;
-  for (const [u, m] of Object.entries(MUS)) if (u !== url) m.g.gain.linearRampToValueAtTime(0, AU.ctx.currentTime + 1);
-  if (MUS[url]) { MUS[url].g.gain.linearRampToValueAtTime(vol, AU.ctx.currentTime + 1); return; }
+  AU.want = url; if (!AU.ctx) return; const t = AU.ctx.currentTime;
+  for (const [u, m] of Object.entries(MUS)) if (u !== url && m.g) { m.g.gain.cancelScheduledValues(t); m.g.gain.linearRampToValueAtTime(0, t + 1); }
+  if (MUS[url]) { if (MUS[url].g && !Talk.busy) { MUS[url].g.gain.cancelScheduledValues(t); MUS[url].g.gain.linearRampToValueAtTime(MUSIC_VOL, t + 1); } return; }
+  MUS[url] = {};   // claim the slot before loading, so a second call can never start a second copy (that caused the echo)
   try { const buf = await fetch(url).then(r => r.arrayBuffer()).then(b => new Promise((res, rej) => AU.ctx.decodeAudioData(b, res, rej)));
     const s = AU.ctx.createBufferSource(), g = AU.ctx.createGain(); s.buffer = buf; s.loop = true; g.gain.value = 0; s.connect(g); g.connect(AU.master); s.start();
-    MUS[url] = { g }; if (AU.want === url) g.gain.linearRampToValueAtTime(vol, AU.ctx.currentTime + 1.2); } catch (e) { console.warn('music', e); }
+    MUS[url].g = g; MUS[url].s = s; if (AU.want === url) g.gain.linearRampToValueAtTime(Talk.busy ? MUSIC_VOL * .15 : MUSIC_VOL, AU.ctx.currentTime + 1.2); } catch (e) { delete MUS[url]; console.warn('music', e); }
 }
 const LOOPS = {};
 async function loop(url, vol, slot = 'music') {
@@ -821,7 +823,7 @@ const Talk = (() => {
   function preload() { for (const [k, [u]] of Object.entries(CL)) if (!urls[k]) fetch(u).then(r => r.ok ? r.blob() : null).then(b => { if (b) urls[k] = URL.createObjectURL(b); }).catch(() => {}); }
   function duck(on) {
     if (!AU.ctx) return; const t = AU.ctx.currentTime;
-    for (const [u, m] of Object.entries(MUS)) { const full = u === 'caribbean_beach.mp3' ? .34 : .3; if (u === AU.want) { m.g.gain.cancelScheduledValues(t); m.g.gain.linearRampToValueAtTime(on ? full * .22 : full, t + .3); } }
+    for (const [u, m] of Object.entries(MUS)) { if (u === AU.want && m.g) { m.g.gain.cancelScheduledValues(t); m.g.gain.linearRampToValueAtTime(on ? MUSIC_VOL * .15 : MUSIC_VOL, t + .3); } }
     if (LOOPS.amb) { LOOPS.amb.g.gain.cancelScheduledValues(t); LOOPS.amb.g.gain.linearRampToValueAtTime(on ? .02 : LOOPS.amb.vol, t + .3); }
   }
   function finish() { if (!busy) return; busy = false; clearTimeout(guard); v.pause(); box.classList.remove('on'); shade.classList.remove('on'); document.body.classList.remove('talking'); duck(false); const d = done; done = null; d && d(); }
