@@ -449,23 +449,43 @@ $('#bSound').onclick = () => { audioInit(); AU.on = !AU.on; store.set('sound', A
 function show(id) { for (const s of document.querySelectorAll('.screen')) s.hidden = s.id !== id; $('#talk').classList.toggle('passive', id === 'sHog' || id === 'sM3'); document.body.dataset.scr = id; Guide.show(id === 'sMap'); }
 let openVeil = null;
 function popup(id) { closePop(); openVeil = id; $('#' + id).hidden = false; }
-function closePop() { if (openVeil) $('#' + openVeil).hidden = true; openVeil = null; }
+function closePop() { if (openVeil === "pClue") LineVO.stop(); if (openVeil) $('#' + openVeil).hidden = true; openVeil = null; }
 document.querySelectorAll('[data-close]').forEach(b => b.addEventListener('click', () => { SFX.click(); closePop(); }));
 
 // ================= dialogue =================
 const talkQ = []; let talking = null, talkDone = null;
+// ================= narrated dialogue (ElevenLabs voices: Bluster, Jinx, Old Biscuit, Marley) =================
+const LINE_VO = {
+  "Barbados, {name}, the jewel of the Caribbean!": 'b1', "Long ago, the pirate Sam Lord hid his treasure on this island, and left clues from one end of it to the other.": 'b2',
+  "Tap Pelican Island on the map to set sail, {name}!": 'b3', "Look, {name}, somebody's here to see us…": 'b4',
+  // Jinx's two lines (j1, j2) will be added when his recording arrives
+  "Legend says Sam Lord hid his first clue among the pelicans. Find them all, and mind you don't break any pottery!": 'k1',
+  "And keep your eyes peeled for the 5 hidden pelicans. We need every one!": 'k2',
+};
+const LineVO = (() => {
+  const cache = {}; let cur = null;
+  const url = id => 'vo/lines/' + id + '.mp3';
+  function get(id) { if (!cache[id]) { const a = new Audio(url(id)); a.preload = 'auto'; cache[id] = a; } return cache[id]; }
+  return {
+    preload() { for (const id of [...Object.values(LINE_VO), 'm1']) get(id); },
+    play(id) { this.stop(); if (!id) return 0; const a = get(id); cur = a; a.muted = !AU.on; a.volume = 1; try { a.currentTime = 0; } catch (e) {}
+      Talk.duck(true); a.onended = () => { if (cur === a) { cur = null; if (!Talk.busy) Talk.duck(false); } }; const p = a.play(); if (p && p.catch) p.catch(() => {}); return isFinite(a.duration) && a.duration ? a.duration : 0; },
+    stop() { if (cur) { cur.pause(); cur = null; if (!Talk.busy) Talk.duck(false); } },
+  };
+})();
 function say(who, text) { return new Promise(res => { talkQ.push({ who, text, res }); if (!talking) nextTalk(); }); }
 function nextTalk() {
   if (talking) talking.res(); const t = talkQ.shift(); talking = t || null;
-  if (!t) { $('#talk').hidden = true; Guide.talk(false); return; }
+  if (!t) { LineVO.stop(); $('#talk').hidden = true; Guide.talk(false); return; }
   $('#talkImg').src = CREW[t.who].pic; $('#talkWho').textContent = CREW[t.who].name; $('#talkTxt').textContent = t.text.replace(/\{name\}/g, G.name || 'matey'); $('#talk').hidden = false;
   Guide.talk(t.who === 'bluster'); SFX.page();
-  clearTimeout(nextTalk.t); nextTalk.t = setTimeout(nextTalk, Math.max(2600, t.text.length * 62));
+  const vid = LINE_VO[t.text], dur = vid ? LineVO.play(vid) : (LineVO.stop(), 0);
+  clearTimeout(nextTalk.t); nextTalk.t = setTimeout(nextTalk, Math.max(2600, t.text.length * 62, (dur || (vid ? t.text.length * 0.075 : 0)) * 1000 + 700));
 }
 $('#talk').addEventListener('pointerdown', e => { e.stopPropagation(); nextTalk(); });
 let talkGen = 0;
 async function script(lines) { const gen = ++talkGen; for (const [w, t] of lines) { if (gen !== talkGen) return; await say(w, t); } }
-function clearTalk() { talkGen++; while (talkQ.length) talkQ.shift().res(); clearTimeout(nextTalk.t); if (talking) { talking.res(); talking = null; } $('#talk').hidden = true; Guide.talk(false); }
+function clearTalk() { LineVO.stop(); talkGen++; while (talkQ.length) talkQ.shift().res(); clearTimeout(nextTalk.t); if (talking) { talking.res(); talking = null; } $('#talk').hidden = true; Guide.talk(false); }
 
 // ================= effects: sparkles, coins, confetti, beams =================
 const FX = (() => {
@@ -845,16 +865,16 @@ const Talk = (() => {
       guard = setTimeout(finish, 15000);
     });
   }
-  return { play, preload, finish, get busy() { return busy; } };
+  return { play, preload, finish, duck, get busy() { return busy; } };
 })();
-setTimeout(() => Talk.preload(), 2500);
+setTimeout(() => { Talk.preload(); LineVO.preload(); }, 2500);
 function checkHogDone() {
   if (!H.running) return;
   if (H.objs.some(o => !o.found)) return;
   H.running = false; clearInterval(H.timer); G.hogTime = (performance.now() - G.t0) / 1000; SFX.fanfare(); setTimeout(() => { FX.confetti(110); FX.coins(innerWidth / 2, innerHeight * .6, 22); }, 300);
   clearTalk();
-  setTimeout(() => Talk.play('found', 'big').then(() => { script([['bluster', "Look, {name}, somebody's here to see us…"]]); setTimeout(showClue, 1500); }), 700);
-  const showClue = () => { $('#clueHello').textContent = `Hello, ${G.name || 'matey'}! I'm Marley. I watch over the pelicans of this island. You found every one of them, so here is Sam Lord's clue:`; $('#bubble').hidden = true; popup('pClue'); clearTalk(); SFX.jingle(); };
+  setTimeout(() => Talk.play('found', 'big').then(() => { script([['bluster', "Look, {name}, somebody's here to see us…"]]).then(showClue); }), 700);
+  const showClue = () => { $('#clueHello').textContent = `Hello, ${G.name || 'matey'}! I'm Marley. I watch over the pelicans of this island. You found every one of them, so here is Sam Lord's clue:`; $('#bubble').hidden = true; popup('pClue'); clearTalk(); SFX.jingle(); setTimeout(() => { if (!$('#pClue').hidden) LineVO.play('m1'); }, 600); };
 }
 function clearHint() { if (H.hint) { H.hint.remove(); H.hint = null; } }
 $('#hintBtn').onclick = () => {
